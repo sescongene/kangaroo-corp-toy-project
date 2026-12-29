@@ -3,28 +3,68 @@
 @section('title', 'Customers')
 
 @section('content')
-    <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-bold text-gray-900">Customers</h1>
-        <form method="GET" action="{{ route('customers.index') }}" class="flex gap-2">
-            <input
-                type="text"
-                name="search"
-                value="{{ $search ?? '' }}"
-                placeholder="Search customers..."
-                class="rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-            >
-            <button type="submit" class="inline-flex items-center px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-md hover:bg-gray-700">
-                Search
-            </button>
-            @if($search)
-                <a href="{{ route('customers.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-200 text-gray-700 text-sm font-medium rounded-md hover:bg-gray-300">
-                    Clear
-                </a>
-            @endif
-        </form>
+        @can('view-customer-reports')
+            <a href="{{ route('customers.report.index', $filters) }}" class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                Create report
+            </a>
+        @endcan
     </div>
 
-    <div class="bg-white shadow rounded-lg overflow-hidden">
+    <form method="GET" action="{{ route('customers.index') }}" class="mb-6 rounded-lg bg-white p-4 shadow">
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+                <label for="search" class="block text-sm font-medium text-gray-700">Search customers</label>
+                <input id="search" type="text" name="search" value="{{ $search ?? '' }}" maxlength="255"
+                    class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                @error('search')
+                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+            <div>
+                <label for="field" class="block text-sm font-medium text-gray-700">Search field</label>
+                <select id="field" name="field" class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    @foreach ($searchFields as $value => $label)
+                        <option value="{{ $value }}" @selected($field === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                @error('field')
+                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+            <div>
+                <label for="status" class="block text-sm font-medium text-gray-700">Status</label>
+                <select id="status" name="status" class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    <option value="">All statuses</option>
+                    @foreach ($statuses as $status)
+                        <option value="{{ $status }}" @selected(($filters['status'] ?? null) === $status)>{{ ucfirst($status) }}</option>
+                    @endforeach
+                </select>
+                @error('status')
+                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                @enderror
+            </div>
+            @include('customers._per-page', ['perPage' => $perPage])
+        </div>
+        <div class="mt-4 flex flex-wrap items-center gap-3">
+            <button type="submit" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Search</button>
+            @if (filled($search) || $field !== 'any' || filled($filters['status'] ?? null))
+                <a href="{{ route('customers.index', ['per_page' => $perPage]) }}" class="text-sm font-medium text-gray-700 hover:text-gray-900">Clear</a>
+            @endif
+        </div>
+    </form>
+
+    @isset($searchTotal)
+        <p class="mb-3 text-sm text-gray-600">
+            {{ number_format($searchTotal) }}{{ $searchTotalCapped ? '+' : '' }} {{ Str::plural('match', $searchTotal) }}
+            @if ($searchTotalCapped)
+                <span>Refine your search to narrow the results.</span>
+            @endif
+        </p>
+    @endisset
+
+    <div class="bg-white shadow rounded-lg overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50">
                 <tr>
@@ -68,8 +108,13 @@
                 @empty
                     <tr>
                         <td colspan="6" class="px-6 py-12 text-center text-sm text-gray-500">
-                            No customers found.
-                            <a href="{{ route('customers.create') }}" class="text-indigo-600 hover:text-indigo-900">Add your first customer.</a>
+                            @if (isset($searchTotal) && $searchTotal > 0)
+                                No customers on this page.
+                                <a href="{{ route('customers.index', ['search' => $search, 'field' => $field, ...$filters, 'per_page' => $perPage]) }}" class="text-indigo-600 hover:text-indigo-900">Return to the first page.</a>
+                            @else
+                                No customers found.
+                                <a href="{{ route('customers.create') }}" class="text-indigo-600 hover:text-indigo-900">Add your first customer.</a>
+                            @endif
                         </td>
                     </tr>
                 @endforelse
@@ -79,7 +124,7 @@
 
     @if($customers->hasPages())
         <div class="mt-4">
-            {{ $customers->links() }}
+            {{ $customers->links(isset($searchTotal) ? 'pagination::simple-tailwind' : null) }}
         </div>
     @endif
 @endsection

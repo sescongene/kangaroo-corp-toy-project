@@ -15,6 +15,8 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    'customer_reports_demo' => env('CUSTOMER_REPORTS_DEMO', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment
